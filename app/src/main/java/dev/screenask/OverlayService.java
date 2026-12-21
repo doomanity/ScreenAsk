@@ -14,7 +14,10 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.Handler;
@@ -119,13 +122,11 @@ public final class OverlayService extends Service {
     private void addBubble() {
         bubble = new TextView(this);
         bubble.setText("?");
-        bubble.setTextSize(24);
-        bubble.setTextColor(Color.WHITE);
+        bubble.setTextSize(22);
+        bubble.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        bubble.setTextColor(Color.BLACK);
         bubble.setGravity(Gravity.CENTER);
-        GradientDrawable circle = new GradientDrawable();
-        circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(0xE6D97757);
-        bubble.setBackground(circle);
+        bubble.setBackground(bevel(true, GRAY));
 
         bubbleParams = overlayParams(dp(56), dp(56));
         bubbleParams.gravity = Gravity.TOP | Gravity.START;
@@ -170,30 +171,47 @@ public final class OverlayService extends Service {
         windows.addView(bubble, bubbleParams);
     }
 
+    private static final int GRAY = 0xFFC0C0C0;
+    private static final int NAVY = 0xFF000080;
+
     private void addPanel() {
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(12), dp(8), dp(12), dp(8));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(0xF21F1F1F);
-        background.setCornerRadius(dp(16));
-        panel.setBackground(background);
+        int edge = dp(3);
+        panel.setPadding(edge, edge, edge, edge);
+        panel.setBackground(bevel(true, GRAY));
 
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setGravity(Gravity.END);
-        buttons.addView(button("Copy", view -> getSystemService(ClipboardManager.class)
+        LinearLayout title = new LinearLayout(this);
+        title.setOrientation(LinearLayout.HORIZONTAL);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setBackgroundColor(NAVY);
+        title.setPadding(dp(6), dp(2), dp(2), dp(2));
+        TextView name = new TextView(this);
+        name.setText("ScreenAsk");
+        name.setTextColor(Color.WHITE);
+        name.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        name.setTextSize(14);
+        title.addView(name, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        title.addView(button("Copy", view -> getSystemService(ClipboardManager.class)
                 .setPrimaryClip(ClipData.newPlainText("answer", answerView.getText()))));
-        buttons.addView(button("Close", view -> panel.setVisibility(View.GONE)));
-        buttons.addView(button("Stop", view -> stopSelf()));
-        panel.addView(buttons);
+        title.addView(button("Close", view -> panel.setVisibility(View.GONE)));
+        title.addView(button("Stop", view -> stopSelf()));
+        panel.addView(title, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         answerView = new TextView(this);
-        answerView.setTextColor(Color.WHITE);
-        answerView.setTextSize(16);
+        answerView.setTextColor(Color.BLACK);
+        answerView.setTypeface(Typeface.MONOSPACE);
+        answerView.setTextSize(14);
+        answerView.setPadding(dp(8), dp(6), dp(8), dp(6));
         scroll = new ScrollView(this);
+        scroll.setBackground(bevel(false, Color.WHITE));
         scroll.addView(answerView);
-        panel.addView(scroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        scrollParams.topMargin = dp(3);
+        panel.addView(scroll, scrollParams);
 
         panelParams = overlayParams(WindowManager.LayoutParams.MATCH_PARENT, panelHeight());
         panelParams.gravity = Gravity.BOTTOM;
@@ -204,8 +222,40 @@ public final class OverlayService extends Service {
     private Button button(String label, View.OnClickListener listener) {
         Button button = new Button(this);
         button.setText(label);
+        button.setAllCaps(false);
+        button.setTypeface(Typeface.MONOSPACE);
+        button.setTextSize(12);
+        button.setTextColor(Color.BLACK);
+        button.setStateListAnimator(null);
+        button.setMinHeight(0);
+        button.setMinimumHeight(0);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setPadding(dp(8), dp(2), dp(8), dp(2));
+        StateListDrawable look = new StateListDrawable();
+        look.addState(new int[]{android.R.attr.state_pressed}, bevel(false, GRAY));
+        look.addState(new int[]{}, bevel(true, GRAY));
+        button.setBackground(look);
         button.setOnClickListener(listener);
         return button;
+    }
+
+    /** Classic 2px bevel: raised = light top-left, dark bottom-right; sunken is the reverse. */
+    private LayerDrawable bevel(boolean raised, int fill) {
+        LayerDrawable drawable = new LayerDrawable(new android.graphics.drawable.Drawable[]{
+                solid(raised ? 0xFF404040 : 0xFFFFFFFF),
+                solid(raised ? 0xFFFFFFFF : 0xFF404040),
+                solid(fill)});
+        int e = Math.max(1, dp(2));
+        drawable.setLayerInset(1, 0, 0, e, e);
+        drawable.setLayerInset(2, e, e, e, e);
+        return drawable;
+    }
+
+    private static GradientDrawable solid(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        return d;
     }
 
     private WindowManager.LayoutParams overlayParams(int width, int height) {
