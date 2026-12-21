@@ -15,6 +15,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -28,7 +29,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -41,6 +41,7 @@ public final class OverlayService extends Service {
     static final String EXTRA_RESULT_DATA = "resultData";
     private static final String ACTION_STOP = "dev.screenask.STOP";
     private static final String CHANNEL = "overlay";
+    private static final int GREEN = 0xFF33FF66;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService network = Executors.newSingleThreadExecutor();
@@ -122,11 +123,11 @@ public final class OverlayService extends Service {
     private void addBubble() {
         bubble = new TextView(this);
         bubble.setText("?");
-        bubble.setTextSize(22);
         bubble.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        bubble.setTextColor(Color.BLACK);
+        bubble.setTextSize(24);
+        bubble.setTextColor(GREEN);
         bubble.setGravity(Gravity.CENTER);
-        bubble.setBackground(bevel(true, GRAY));
+        bubble.setBackground(retroBox());
 
         bubbleParams = overlayParams(dp(56), dp(56));
         bubbleParams.gravity = Gravity.TOP | Gravity.START;
@@ -177,85 +178,59 @@ public final class OverlayService extends Service {
     private void addPanel() {
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        int edge = dp(3);
-        panel.setPadding(edge, edge, edge, edge);
-        panel.setBackground(bevel(true, GRAY));
+        panel.setPadding(dp(8), dp(6), dp(8), dp(8));
+        panel.setBackground(retroBox());
 
-        LinearLayout title = new LinearLayout(this);
-        title.setOrientation(LinearLayout.HORIZONTAL);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setBackgroundColor(NAVY);
-        title.setPadding(dp(6), dp(2), dp(2), dp(2));
-        TextView name = new TextView(this);
-        name.setText("ScreenAsk");
-        name.setTextColor(Color.WHITE);
-        name.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        name.setTextSize(14);
-        title.addView(name, new LinearLayout.LayoutParams(0,
+        LinearLayout titleBar = new LinearLayout(this);
+        titleBar.setGravity(Gravity.CENTER_VERTICAL);
+        titleBar.setBackgroundColor(GREEN);
+        titleBar.setPadding(dp(6), dp(2), dp(6), dp(2));
+        TextView title = new TextView(this);
+        title.setText("SCREENASK.EXE");
+        title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        title.setTextColor(Color.BLACK);
+        titleBar.addView(title, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        title.addView(button("Copy", view -> getSystemService(ClipboardManager.class)
+        titleBar.addView(button("[COPY]", view -> getSystemService(ClipboardManager.class)
                 .setPrimaryClip(ClipData.newPlainText("answer", answerView.getText()))));
-        title.addView(button("Close", view -> panel.setVisibility(View.GONE)));
-        title.addView(button("Stop", view -> stopSelf()));
-        panel.addView(title, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        titleBar.addView(button("[X]", view -> panel.setVisibility(View.GONE)));
+        titleBar.addView(button("[OFF]", view -> stopSelf()));
+        panel.addView(titleBar);
 
         answerView = new TextView(this);
-        answerView.setTextColor(Color.BLACK);
         answerView.setTypeface(Typeface.MONOSPACE);
+        answerView.setTextColor(GREEN);
         answerView.setTextSize(14);
-        answerView.setPadding(dp(8), dp(6), dp(8), dp(6));
+        answerView.setPadding(dp(4), dp(8), dp(4), dp(4));
         scroll = new ScrollView(this);
-        scroll.setBackground(bevel(false, Color.WHITE));
         scroll.addView(answerView);
-        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        scrollParams.topMargin = dp(3);
-        panel.addView(scroll, scrollParams);
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         panelParams = overlayParams(WindowManager.LayoutParams.MATCH_PARENT, panelHeight());
         panelParams.gravity = Gravity.BOTTOM;
+        panelParams.horizontalMargin = 0.03f;
+        panelParams.verticalMargin = 0.02f;
         panel.setVisibility(View.GONE);
         windows.addView(panel, panelParams);
     }
 
-    private Button button(String label, View.OnClickListener listener) {
-        Button button = new Button(this);
+    private TextView button(String label, View.OnClickListener listener) {
+        TextView button = new TextView(this);
         button.setText(label);
-        button.setAllCaps(false);
-        button.setTypeface(Typeface.MONOSPACE);
-        button.setTextSize(12);
+        button.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         button.setTextColor(Color.BLACK);
-        button.setStateListAnimator(null);
-        button.setMinHeight(0);
-        button.setMinimumHeight(0);
-        button.setMinWidth(0);
-        button.setMinimumWidth(0);
-        button.setPadding(dp(8), dp(2), dp(8), dp(2));
-        StateListDrawable look = new StateListDrawable();
-        look.addState(new int[]{android.R.attr.state_pressed}, bevel(false, GRAY));
-        look.addState(new int[]{}, bevel(true, GRAY));
-        button.setBackground(look);
+        button.setPadding(dp(8), dp(6), dp(8), dp(6));
         button.setOnClickListener(listener);
         return button;
     }
 
-    /** Classic 2px bevel: raised = light top-left, dark bottom-right; sunken is the reverse. */
-    private LayerDrawable bevel(boolean raised, int fill) {
-        LayerDrawable drawable = new LayerDrawable(new android.graphics.drawable.Drawable[]{
-                solid(raised ? 0xFF404040 : 0xFFFFFFFF),
-                solid(raised ? 0xFFFFFFFF : 0xFF404040),
-                solid(fill)});
-        int e = Math.max(1, dp(2));
-        drawable.setLayerInset(1, 0, 0, e, e);
-        drawable.setLayerInset(2, e, e, e, e);
-        return drawable;
-    }
-
-    private static GradientDrawable solid(int color) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        return d;
+    private GradientDrawable retroBox() {
+        GradientDrawable box = new GradientDrawable();
+        box.setShape(GradientDrawable.RECTANGLE);
+        box.setColor(0xF2000000);
+        box.setStroke(dp(2), GREEN);
+        return box;
     }
 
     private WindowManager.LayoutParams overlayParams(int width, int height) {
@@ -292,9 +267,9 @@ public final class OverlayService extends Service {
             screenshot.recycle();
             return;
         }
-        bubble.setText("…");
+        bubble.setText("...");
         bubble.setVisibility(View.VISIBLE);
-        show("Thinking…");
+        show("> READING SCREEN, ASKING CLAUDE_");
         network.execute(() -> {
             String result;
             try {
