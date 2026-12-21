@@ -30,4 +30,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" ScreenAsk.apk --title "ScreenAsk $GITHUB_REF_NAME" --notes "Debug-signed APK. Needs Android 10+. Install, enter your Claude API key, tap Start overlay."
+        run: gh release create "$GITHUB_REF_NAME" ScreenAsk.apk --title "ScreenAsk $GITHUB_REF_NAME" --notes "Debug-signed APK. Install, paste your Claude API key, tap Start overlay."
