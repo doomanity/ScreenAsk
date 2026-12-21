@@ -1,5 +1,13 @@
 name: build-apk
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,7 +21,13 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle :app:assembleDebug
+      - run: cp app/build/outputs/apk/debug/app-debug.apk ScreenAsk.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ScreenAsk-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ScreenAsk.apk
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" ScreenAsk.apk --title "ScreenAsk $GITHUB_REF_NAME" --notes "Debug-signed APK. Needs Android 10+. Install, enter your Claude API key, tap Start overlay."
